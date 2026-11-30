@@ -1,4 +1,4 @@
-import { serverClient } from "@/lib/supabaseServer";
+import { serverClient, serviceClientOrNull } from "@/lib/supabaseServer";
 import { NextRequest, NextResponse } from "next/server";
 import { validateSignature, messagingApi } from "@line/bot-sdk";
 import {
@@ -15,6 +15,8 @@ const channelSecret = process.env.LINE_CHANNEL_SECRET || "";
 const channelAccessToken = process.env.LINE_CHANNEL_ACCESS_TOKEN || "";
 
 const supabase = serverClient();
+// 依頼の棚 claude_requests は service_role しか読み書きできないので、こちらはマスターキー側を先に使う（2026-11-30）
+const requestsDb = serviceClientOrNull() ?? supabase;
 
 /** GET = ヘルスチェック */
 export async function GET() {
@@ -116,13 +118,13 @@ export async function POST(req: NextRequest) {
         }
       },
       saveClaudeRequest: async (row) => {
-        const { error } = await supabase.from("claude_requests").insert({ ...row, status: "new" });
+        const { error } = await requestsDb.from("claude_requests").insert({ ...row, status: "new" });
         if (error && (error as any)?.code !== "23505") {
           console.error("[LINE Webhook] 依頼の保存失敗:", error.message);
         }
       },
       listPendingAnswers: async (groupId) => {
-        const { data, error } = await supabase
+        const { data, error } = await requestsDb
           .from("claude_requests")
           .select("id, answer")
           .eq("group_id", groupId)
@@ -136,7 +138,7 @@ export async function POST(req: NextRequest) {
         return (data ?? []) as { id: string; answer: string }[];
       },
       markAnswersDelivered: async (ids) => {
-        const { error } = await supabase
+        const { error } = await requestsDb
           .from("claude_requests")
           .update({ answer_delivered_at: new Date().toISOString() })
           .in("id", ids);

@@ -1,4 +1,4 @@
-import { serverClient } from "@/lib/supabaseServer";
+import { serverClient, serviceClientOrNull } from "@/lib/supabaseServer";
 import { NextResponse } from "next/server";
 import { messagingApi } from "@line/bot-sdk";
 import { formatAnswers } from "@/lib/line/claudeRequests";
@@ -22,7 +22,8 @@ export async function GET() {
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
   if (!token) return NextResponse.json({ ok: false, reason: "token_missing" });
 
-  const supabase = serverClient({ fresh: true });
+  // 棚 claude_requests は鍵の決まり上 service_role しか読めないので、マスターキー側を先に使う
+  const supabase = serviceClientOrNull({ fresh: true }) ?? serverClient({ fresh: true });
   const { data, error } = await supabase
     .from("claude_requests")
     .select("id, group_id, answer")
