@@ -49,6 +49,7 @@ export const LIVE_TABLES = [
   "advance_expenses",
   "agenda_items",
   "cash_settings",
+  "claude_requests",
   "cost_materials",
   "cost_price_log",
   "cost_recipes",
