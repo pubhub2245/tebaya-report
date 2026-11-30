@@ -72,6 +72,8 @@ export const TABLES_NOT_IN_SHOP_SCREENS: Record<string, string> = {
     "公式LINEの友だち追加・ブロックの記録。書くのは /api の受け口だけ",
   line_groups:
     "スタッフ向けLINEの送り先。読み書きはサーバー側（/api・lib/line）だけ",
+  claude_requests:
+    "スタッフ向けLINEで Bot あてに来た依頼（2026-11-30）。書くのは /api/line/webhook と /api/line/claude-answers と定期の Claude だけ",
   line_group_messages:
     "スタッフ向けLINEのグループ会話の記録。書くのは /api/line/webhook だけ",
   line_group_replies:

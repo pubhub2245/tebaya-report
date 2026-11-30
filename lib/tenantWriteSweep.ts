@@ -242,6 +242,16 @@ export const ALLOWED_UNSCOPED: readonly AllowEntry[] = [
   },
   {
     path: "app/api/line/webhook/route.ts",
+    table: "claude_requests",
+    why: "手羽屋だけの仕組み（スタッフ向けBotあての依頼の棚。2026-11-30）",
+  },
+  {
+    path: "app/api/line/claude-answers/route.ts",
+    table: "claude_requests",
+    why: "手羽屋だけの仕組み（依頼への返事を届けた印をつけるだけ。2026-11-30）",
+  },
+  {
+    path: "app/api/line/webhook/route.ts",
     table: "line_group_messages",
     why: "手羽屋だけの仕組み（スタッフ向けBotのグループ会話の記録。書くのは webhook だけ）",
   },

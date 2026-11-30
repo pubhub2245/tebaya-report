@@ -28,6 +28,16 @@
  *   「リンク」自体の reply_text は読まない（列は人向けの説明として置いてある）。
  */
 
+import { isAddressedToBot, stripBotMention, buildReplyText, type PendingAnswer } from "./claudeRequests";
+
+export type ClaudeRequestRow = {
+  group_id: string;
+  line_message_id: string | null;
+  user_id: string | null;
+  display_name: string | null;
+  text: string;
+};
+
 export type LineGroupRow = {
   group_id: string;
   label: string | null;
@@ -75,6 +85,15 @@ export type GroupWebhookDeps = {
 
   /** replyToken で返信する。push は絶対に呼ばない */
   replyText: (replyToken: string, text: string) => Promise<boolean>;
+
+  /** Bot あての依頼（@手羽屋業務連絡）を棚に入れる（2026-11-30）。無ければ何もしない */
+  saveClaudeRequest?: (row: ClaudeRequestRow) => Promise<void>;
+
+  /** Claude が書いた、まだ届けていない返事（そのグループ分） */
+  listPendingAnswers?: (groupId: string) => Promise<PendingAnswer[]>;
+
+  /** 届けた返事に印をつける */
+  markAnswersDelivered?: (ids: string[]) => Promise<void>;
 
   log?: (...args: unknown[]) => void;
   logError?: (...args: unknown[]) => void;
@@ -217,7 +236,42 @@ async function handleOneEvent(
         log(`[LINE Group] 既に保存済み（line_message_id=${lineMessageId}）`);
       }
 
-      // 4) キーワード判定（テキスト・完全一致のみ）
+      // 4) Bot あての依頼と、Claude の返事の受け渡し（2026-11-30）
+      //    reply だけを使う（通数に数えない）。失敗しても保存は成功のまま
+      const replyToken: string | undefined = event?.replyToken;
+      const addressed = isAddressedToBot(msg);
+      if (addressed && saveResult.saved && deps.saveClaudeRequest) {
+        try {
+          await deps.saveClaudeRequest({
+            group_id: groupId,
+            line_message_id: lineMessageId,
+            user_id: userId,
+            display_name: displayName,
+            text: stripBotMention(String(msg.text ?? "")),
+          });
+        } catch (err: any) {
+          logError("[LINE Group] 依頼の保存に失敗:", err?.message || err);
+        }
+      }
+      if (replyToken && saveResult.saved && (addressed || deps.listPendingAnswers)) {
+        let pending: PendingAnswer[] = [];
+        try {
+          if (deps.listPendingAnswers) pending = await deps.listPendingAnswers(groupId);
+        } catch (err: any) {
+          logError("[LINE Group] 返事の取得に失敗:", err?.message || err);
+        }
+        const text = buildReplyText(pending, addressed);
+        if (text) {
+          const ok = await deps.replyText(replyToken, text);
+          if (ok && pending.length > 0 && deps.markAnswersDelivered) {
+            await deps.markAnswersDelivered(pending.map((p) => p.id));
+          }
+          result.details.push({ kind: "replied", group_id: groupId, keyword: addressed ? "@bot" : "pending_answers" });
+          return; // replyToken は1回しか使えない
+        }
+      }
+
+      // 5) キーワード判定（テキスト・完全一致のみ）
       if (summary.type !== "text" || summary.text == null) return;
       const token: string | undefined = event?.replyToken;
       if (!token) return;

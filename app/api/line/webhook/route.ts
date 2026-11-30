@@ -115,6 +115,33 @@ export async function POST(req: NextRequest) {
           return null;
         }
       },
+      saveClaudeRequest: async (row) => {
+        const { error } = await supabase.from("claude_requests").insert({ ...row, status: "new" });
+        if (error && (error as any)?.code !== "23505") {
+          console.error("[LINE Webhook] 依頼の保存失敗:", error.message);
+        }
+      },
+      listPendingAnswers: async (groupId) => {
+        const { data, error } = await supabase
+          .from("claude_requests")
+          .select("id, answer")
+          .eq("group_id", groupId)
+          .not("answer", "is", null)
+          .is("answer_delivered_at", null)
+          .order("answered_at", { ascending: true });
+        if (error) {
+          console.error("[LINE Webhook] 返事の取得失敗:", error.message);
+          return [];
+        }
+        return (data ?? []) as { id: string; answer: string }[];
+      },
+      markAnswersDelivered: async (ids) => {
+        const { error } = await supabase
+          .from("claude_requests")
+          .update({ answer_delivered_at: new Date().toISOString() })
+          .in("id", ids);
+        if (error) console.error("[LINE Webhook] 返事の印つけ失敗:", error.message);
+      },
       replyText: async (replyToken, text) => {
         try {
           await client.replyMessage({

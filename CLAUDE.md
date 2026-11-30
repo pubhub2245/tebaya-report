@@ -458,6 +458,12 @@
   送るのは管理者ページ「📣 LINEのグループに送る」でBotを選んで手で1通だけ。**今月の残り通数**と
   「使う通数＝グループの人数」を見せ、足りなければ送らせない。決まりは `lib/line/lineBots.ts`（`tests/lineBots.test.ts`）。
   **日報の知らせ（`sendLineGroupMessage`）は変えていない。**
+- **Bot あての依頼は Claude が受け持つ（2026-11-30）**。スタッフのグループで「@手羽屋業務連絡 ○○」と送られると、
+  受け口が棚 `claude_requests` に入れ、その場で reply の「受け付けました」を返す（無料）。
+  定期の Claude（scheduled task「手羽屋LINE依頼の対応」）が棚を見て対応し、`answer` に返事を書く。
+  返事は**次にだれかがグループで話したときの reply**で届く（無料）。待てないときは `/api/line/claude-answers`（GET）が push で届ける
+  （通数を使う・尽きていたら送らず待つ）。**消す・お金がかかる・戻せない依頼は、やる前にグループで依頼した人に確認する**
+  （`status='waiting'`、返事は @手羽屋業務連絡 つきで来る）。決まりは `lib/line/claudeRequests.ts`（`tests/claudeRequests.test.ts`）。
 
 ### 4-17. 「本番に出たか」は目で数えず、版の合言葉で確かめる
 
