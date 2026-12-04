@@ -23,6 +23,7 @@ import EditReportModal from "@/app/components/EditReportModal";
 import KeiriCaseLink from "@/app/components/KeiriCaseLink";
 import ReceiptMigrationPanel from "@/app/components/ReceiptMigrationPanel";
 import LineGroupPostPanel from "@/app/components/LineGroupPostPanel";
+import ChickenOrdersPanel from "@/app/components/ChickenOrdersPanel";
 import ReceiptReocrPanel from "@/app/components/ReceiptReocrPanel";
 import AdminGate from "@/app/components/AdminGate";
 import OwnerOutreachNudge from "@/app/components/OwnerOutreachNudge";
@@ -526,6 +527,7 @@ export default function AdminPage() {
       <LineDiagnostics />
 
       <LineGroupPostPanel />
+      <ChickenOrdersPanel />
 
       <AchievementRateDashboard />
 

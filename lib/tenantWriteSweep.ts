@@ -241,6 +241,11 @@ export const ALLOWED_UNSCOPED: readonly AllowEntry[] = [
     why: "手羽屋だけの仕組み（スタッフ向けBotのグループ。CLAUDE.md 4-16）",
   },
   {
+    path: "app/api/chicken-orders/route.ts",
+    table: "chicken_orders",
+    why: "手羽屋だけの仕組み（加盟店の手羽先の注文。2026-12-04）",
+  },
+  {
     path: "app/api/line/webhook/route.ts",
     table: "claude_requests",
     why: "手羽屋だけの仕組み（スタッフ向けBotあての依頼の棚。2026-11-30）",
