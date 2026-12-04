@@ -58,6 +58,14 @@ export default function MenuPage() {
             <span className="text-6xl">📷</span>
             <span className="text-3xl">写真で日報を出す</span>
           </Link>
+          {/* 手羽先の注文はアプリからだけ受ける（2026-12-04 じゅん決定）。注文はじゅんがエビス商事へ */}
+          <Link
+            href="/order"
+            className="flex items-center justify-center gap-3 w-full h-20 rounded-3xl bg-white border-2 border-orange-300 active:border-orange-500 text-stone-700 font-bold text-xl shadow-sm transition"
+          >
+            <span className="text-2xl">🐔</span>
+            <span>手羽先を注文する</span>
+          </Link>
           <Link
             href="/report/edit"
             className="flex items-center justify-center gap-3 w-full h-20 rounded-3xl bg-white border-2 border-stone-200 active:border-orange-500 text-stone-700 font-bold text-xl shadow-sm transition"
