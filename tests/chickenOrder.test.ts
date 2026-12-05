@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateOrder, orderLineText, monthTotals, shortDate, kgOf } from "../lib/chickenOrder";
+import { validateOrder, orderLineText, monthTotals, shortDate, kgOf, splitByStatus } from "../lib/chickenOrder";
 
 const ok = { bags: 6, pickup_date: "2026-12-05", pickup_place: "ぼっけもん（直売所）" };
 
@@ -36,4 +36,17 @@ test("月の合計：取り消しと本部イベントは差額から外す", ()
   assert.equal(t.eventKg, 12);
   assert.equal(t.fcKg, 20);
   assert.equal(t.margin, 3200);
+});
+
+test("一覧：注文待ちは受け取り日の早い順、注文済みは新しい順、取り消しは出さない", () => {
+  const rows = [
+    { id: "a", status: "依頼", pickup_date: "2026-12-09" },
+    { id: "b", status: "依頼", pickup_date: "2026-12-06" },
+    { id: "c", status: "注文済み", pickup_date: "2026-12-03" },
+    { id: "d", status: "受け取り済み", pickup_date: "2026-12-05" },
+    { id: "e", status: "取り消し", pickup_date: "2026-12-07" },
+  ];
+  const { pending, ordered } = splitByStatus(rows);
+  assert.deepEqual(pending.map((r) => r.id), ["b", "a"]);
+  assert.deepEqual(ordered.map((r) => r.id), ["d", "c"]);
 });

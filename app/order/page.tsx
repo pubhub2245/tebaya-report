@@ -9,20 +9,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { TebayaOnlyBlock } from "@/app/components/TebayaOnlyGate";
-import { KG_PER_BAG, MAX_BAGS, PICKUP_PLACES, PIECES_PER_KG, shortDate } from "@/lib/chickenOrder";
+import { KG_PER_BAG, MAX_BAGS, PICKUP_PLACES, PIECES_PER_KG, shortDate, splitByStatus } from "@/lib/chickenOrder";
+import { readOwnerDevice } from "@/lib/keiri/outreach";
+
+const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD ?? "";
 
 type Order = { id: string; bags: number; pickup_date: string; pickup_place: string; purpose: string | null; status: string };
 
 function ymd(offsetDays: number): string {
   return new Date(Date.now() + 9 * 3600 * 1000 + offsetDays * 86400 * 1000).toISOString().slice(0, 10);
 }
-
-const STATUS_LABEL: Record<string, string> = {
-  依頼: "じゅんさんの注文待ち",
-  注文済み: "エビス商事に注文済み",
-  受け取り済み: "受け取り済み",
-  取り消し: "取り消し",
-};
 
 export default function OrderPage() {
   const [bags, setBags] = useState(6);
@@ -33,19 +29,41 @@ export default function OrderPage() {
   const [state, setState] = useState<"edit" | "sending" | "done">("edit");
   const [error, setError] = useState<string | null>(null);
   const [orders, setOrders] = useState<Order[] | null>(null);
+  // じゅんの端末（管理者パスワードを入れたことがある端末）にだけ「注文済みにする」ボタンを出す
+  const [owner, setOwner] = useState(false);
+  const [marking, setMarking] = useState<string | null>(null);
 
   const load = async () => {
     try {
       const res = await fetch("/api/chicken-orders", { cache: "no-store" });
       const json = await res.json();
-      setOrders((json.orders ?? []).slice(0, 8));
+      setOrders(json.orders ?? []);
     } catch {
       setOrders([]);
     }
   };
   useEffect(() => {
     load();
+    setOwner(readOwnerDevice());
   }, []);
+
+  const mark = async (id: string, status: "注文済み" | "受け取り済み" | "取り消し") => {
+    setMarking(id);
+    try {
+      const res = await fetch("/api/chicken-orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", authorization: `Bearer ${ADMIN_PASSWORD}` },
+        body: JSON.stringify({ id, status }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setError(json.error || "印をつけられませんでした");
+      }
+      await load();
+    } finally {
+      setMarking(null);
+    }
+  };
 
   const send = async () => {
     setState("sending");
@@ -165,24 +183,59 @@ export default function OrderPage() {
           </div>
         )}
 
-        <section className="mt-8">
-          <p className="font-bold text-stone-700 mb-2">最近の注文</p>
-          {orders === null ? (
-            <p className="text-sm text-stone-400">読み込み中…</p>
-          ) : orders.length === 0 ? (
-            <p className="text-sm text-stone-400">まだありません</p>
-          ) : (
-            <ul className="space-y-2">
-              {orders.map((o) => (
-                <li key={o.id} className="rounded-xl bg-white border border-stone-200 px-3 py-2 text-sm">
-                  <span className="font-bold">{shortDate(o.pickup_date)}</span> {o.bags}袋（{o.bags * KG_PER_BAG}kg）
-                  {o.purpose === "本部イベント" && <span className="ml-1 text-orange-600">本部イベント</span>}
-                  <span className="block text-stone-500">{o.pickup_place}／{STATUS_LABEL[o.status] ?? o.status}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        {orders === null ? (
+          <p className="mt-8 text-sm text-stone-400">読み込み中…</p>
+        ) : (
+          (() => {
+            const { pending, ordered } = splitByStatus(orders);
+            const row = (o: Order, done: boolean) => (
+              <li key={o.id} className={`rounded-xl border px-3 py-2 text-sm ${done ? "bg-white border-stone-200" : "bg-orange-50 border-orange-300"}`}>
+                <span className="font-bold">{shortDate(o.pickup_date)}</span> {o.bags}袋（{o.bags * KG_PER_BAG}kg）
+                {o.purpose === "本部イベント" && <span className="ml-1 text-orange-600">本部イベント</span>}
+                <span className="block text-stone-500">{o.pickup_place}{o.status === "受け取り済み" ? "／受け取り済み" : ""}</span>
+                {owner && !done && (
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      onClick={() => mark(o.id, "注文済み")}
+                      disabled={marking === o.id}
+                      className="flex-1 h-11 rounded-lg bg-orange-500 active:bg-orange-700 text-white font-bold disabled:opacity-50"
+                    >
+                      ✅ 注文済みにする
+                    </button>
+                    <button
+                      onClick={() => mark(o.id, "取り消し")}
+                      disabled={marking === o.id}
+                      className="h-11 px-3 rounded-lg border border-stone-300 text-stone-600"
+                    >
+                      取り消し
+                    </button>
+                  </div>
+                )}
+                {owner && o.status === "注文済み" && (
+                  <button
+                    onClick={() => mark(o.id, "受け取り済み")}
+                    disabled={marking === o.id}
+                    className="mt-2 w-full h-10 rounded-lg border-2 border-green-500 text-green-700 font-bold disabled:opacity-50"
+                  >
+                    受け取った
+                  </button>
+                )}
+              </li>
+            );
+            return (
+              <>
+                <section className="mt-8">
+                  <p className="font-bold text-stone-700 mb-2">⏳ まだエビス商事に注文していない（{pending.length}件）</p>
+                  {pending.length === 0 ? <p className="text-sm text-stone-400">ありません</p> : <ul className="space-y-2">{pending.map((o) => row(o, false))}</ul>}
+                </section>
+                <section className="mt-6">
+                  <p className="font-bold text-stone-700 mb-2">✅ 注文済み（{ordered.length}件）</p>
+                  {ordered.length === 0 ? <p className="text-sm text-stone-400">ありません</p> : <ul className="space-y-2">{ordered.slice(0, 10).map((o) => row(o, true))}</ul>}
+                </section>
+              </>
+            );
+          })()
+        )}
       </main>
     </TebayaOnlyBlock>
   );
