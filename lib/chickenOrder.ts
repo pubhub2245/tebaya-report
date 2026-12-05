@@ -83,3 +83,12 @@ export function monthTotals(rows: Pick<ChickenOrderRow, "bags" | "status" | "pur
   const fcKg = kg - eventKg;
   return { orders: live.length, kg, eventKg, fcKg, pieces: kg * PIECES_PER_KG, margin: fcKg * MARGIN_PER_KG };
 }
+
+/** 一覧の分け方：まだエビスに注文していない（依頼）／注文済み（注文済み・受け取り済み）。取り消しは出さない */
+export function splitByStatus<T extends { status: string; pickup_date: string }>(rows: T[]) {
+  const pending = rows.filter((r) => r.status === "依頼").sort((a, b) => a.pickup_date.localeCompare(b.pickup_date));
+  const ordered = rows
+    .filter((r) => r.status === "注文済み" || r.status === "受け取り済み")
+    .sort((a, b) => b.pickup_date.localeCompare(a.pickup_date));
+  return { pending, ordered };
+}
